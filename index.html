@@ -42,6 +42,10 @@ button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #intro p{color:var(--dim);margin:0 0 14px}
 #intro ul{padding-left:18px;margin:0 0 18px}
 kbd{font:600 12px Barlow,sans-serif;background:#ffffff1c;border-radius:4px;padding:1px 6px}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #0006;display:none;pointer-events:none}
+body.foot #cross{display:block}
+#prompt{position:fixed;left:50%;top:calc(50% + 26px);transform:translateX(-50%);font:600 15px Barlow,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}
+body.boat [data-m=foot],body.foot [data-m=boat]{display:none}
 #touch{display:none}
 @media (hover:none),(pointer:coarse){
  #touch{display:flex;position:fixed;inset:auto 10px max(12px,env(safe-area-inset-bottom)) 10px;justify-content:space-between;align-items:flex-end;pointer-events:none}
@@ -50,8 +54,8 @@ kbd{font:600 12px Barlow,sans-serif;background:#ffffff1c;border-radius:4px;paddi
  #touch button{min-width:62px;min-height:62px;font-size:22px;background:#ffffff2e;color:var(--ink);-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
  #touch button.act{background:var(--acc);color:#1b1410;font-size:17px;min-height:48px;min-width:64px}
  #touch button.on{filter:brightness(1.35)}
- #toast{bottom:170px}
- #hint{top:auto;bottom:170px;max-width:86vw}
+ #toast{bottom:auto;top:200px}
+ #hint{top:140px;bottom:auto;max-width:86vw}
 }
 @media (max-width:700px){
  #panel{width:min(300px,calc(100% - 20px));right:10px;top:10px;max-height:62%}
@@ -65,27 +69,28 @@ kbd{font:600 12px Barlow,sans-serif;background:#ffffff1c;border-radius:4px;paddi
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
-<body>
+<body class="boat">
 <div id="hud"><div id="money" class="big">$0</div><div id="rate">$0 / min</div>
 <div id="boomline"><span id="boomtxt">Boom 0/3</span><span>Line strain</span><div id="strain"><i></i></div></div></div>
 <div id="panel" class="closed"><h2>Upgrades <button id="ptoggle" type="button">Show</button></h2><div id="ups"></div></div>
 <div id="hint"></div>
 <div id="labels"></div>
 <div id="toast"></div>
+<div id="cross"></div><div id="prompt"></div>
 <div id="touch">
- <div class="g"><button data-k="left" aria-label="Steer left">&#9664;</button><button data-k="right" aria-label="Steer right">&#9654;</button></div>
- <div class="col"><div class="g"><button class="act" data-k="chop">Chop</button><button class="act" data-k="hook">Hook</button><button class="act" data-k="drop">Drop</button></div>
- <div class="g"><button data-k="back" aria-label="Reverse">&#9660;</button><button data-k="fwd" aria-label="Throttle">&#9650;</button></div></div>
+ <div class="g"><button data-k="left" aria-label="Turn left">&#9664;</button><button data-k="right" aria-label="Turn right">&#9654;</button></div>
+ <div class="col"><div class="g"><button class="act" data-m="foot" data-k="chop">Chop</button><button class="act" data-m="boat" data-k="hook">Hook</button><button class="act" data-m="boat" data-k="drop">Drop</button><button class="act" data-k="swap" id="swapbtn">Go ashore</button></div>
+ <div class="g"><button data-k="back" aria-label="Back">&#9660;</button><button data-k="fwd" aria-label="Forward">&#9650;</button></div></div>
 </div>
 <div id="intro"><div>
  <h1>Tug</h1>
  <p>A log-towing prototype. Fell trees by the river, hook the logs into a boom, and haul them down to the sawmill.</p>
  <ul>
-  <li><kbd>W</kbd><kbd>S</kbd> throttle, <kbd>A</kbd><kbd>D</kbd> steer</li>
-  <li><kbd>E</kbd> or click a tree to chop it (get close to the bank)</li>
-  <li><kbd>Space</kbd> hook nearby logs, <kbd>R</kbd> drop the boom</li>
+  <li>Boat: <kbd>W</kbd><kbd>S</kbd> throttle, <kbd>A</kbd><kbd>D</kbd> steer, <kbd>Space</kbd> hook logs, <kbd>R</kbd> drop the boom</li>
+  <li><kbd>F</kbd> go ashore near a bank, and back aboard near the boat</li>
+  <li>On foot: <kbd>WASD</kbd> walk, drag the mouse to look, click or <kbd>E</kbd> to chop</li>
   <li>Logs that cross the buoys at the mill are sold</li>
-  <li>On a phone, use the on-screen buttons or tap a tree</li>
+  <li>On a phone: on-screen buttons, drag the screen to look</li>
  </ul>
  <button id="go" type="button">Start hauling</button>
 </div></div>
@@ -125,7 +130,7 @@ const TUGS=[
  {n:'River tug',M:8,V:11,s:1.15,c:0x2f5d7c,cost:900},
  {n:'Harbour tug',M:13,V:12.5,s:1.35,c:0x3d6b4f,cost:5000},
  {n:'Deep-sea tug',M:20,V:14,s:1.6,c:0x262c31,cost:26000}];
-const TOOLS=[{n:'Axe',p:1,cd:.38,cost:0},{n:'Crosscut saw',p:2.5,cd:.38,cost:70},{n:'Chainsaw',p:4,cd:.14,cost:600},{n:'Feller buncher',p:16,cd:.25,cost:4500}];
+const TOOLS=[{n:'Axe',p:1,cd:.38,cost:0},{n:'Crosscut saw',p:2.5,cd:.38,cost:70},{n:'Chainsaw',p:4,cd:.14,cost:600},{n:'Pro chainsaw',p:12,cd:.12,cost:4500}];
 const boomCost=l=>Math.round(40*Math.pow(1.85,l)), crewCost=n=>Math.round(160*Math.pow(1.6,n)), millCost=l=>Math.round(220*Math.pow(2.2,l));
 
 const S={money:0,earned:0,tier:0,tool:0,boom:0,crew:0,mill:0,plots:1,chopped:0,hooked:0,sold:0};
@@ -136,8 +141,8 @@ const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();const FOG=0x7a8e88;
-scene.background=new THREE.Color(FOG);scene.fog=new THREE.Fog(FOG,38,150);
-const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.5,400);
+scene.background=new THREE.Color(FOG);scene.fog=new THREE.Fog(FOG,30,160);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,190);
 scene.add(new THREE.HemisphereLight(0xbfd0c9,0x2b3027,1.0));
 const sun=new THREE.DirectionalLight(0xffcf98,1.9);sun.position.set(-70,55,60);scene.add(sun);
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
@@ -297,7 +302,7 @@ function pop(text,x,y,z){const el=document.createElement('div');el.className='po
 const labs=[];
 function label(getPos,getText){const el=document.createElement('div');el.className='lab';$('labels').appendChild(el);labs.push({el,getPos,getText})}
 label(()=>millPos,()=>'Sawmill · '+Math.round(millMult()*100)+'% prices');
-PLOTS.forEach((pl,i)=>label(()=>_a.set(pl.sx,height(pl.sx,pl.sz)+3.4,pl.sz).clone(),()=>i<S.plots?SPECIES[pl.sp].n+' stand':(i===S.plots?'For sale · '+fmt(pl.cost)+' · '+SPECIES[pl.sp].n:'Crown land')));
+PLOTS.forEach((pl,i)=>label(()=>_a.set(pl.sx,height(pl.sx,pl.sz)+3.4,pl.sz).clone(),()=>i<S.plots?SPECIES[pl.sp].n+' stand':(i===S.plots?'For sale · '+fmt(pl.cost)+' · '+SPECIES[pl.sp].n:'')));
 const _p=new THREE.Vector3();
 function project(v,el){_p.copy(v).project(camera);if(_p.z>1||_p.x<-1.2||_p.x>1.2||_p.y<-1.2||_p.y>1.2){el.style.display='none';return}el.style.display='';el.style.left=((_p.x+1)/2*innerWidth)+'px';el.style.top=((1-_p.y)/2*innerHeight)+'px'}
 
@@ -329,33 +334,54 @@ window.claude?.hot?.snapshot?.(()=>snap());
 
 /* ---------------- input ---------------- */
 const keys={};const TOUCH=matchMedia('(hover:none),(pointer:coarse)').matches;
-const KM={KeyW:'fwd',ArrowUp:'fwd',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hook',KeyE:'chop',KeyR:'drop',KeyQ:'drop'};
+const KM={KeyW:'fwd',ArrowUp:'fwd',KeyS:'back',ArrowDown:'back',KeyA:'left',KeyD:'right',ArrowLeft:'tleft',ArrowRight:'tright',Space:'hook',KeyE:'chop',KeyR:'drop',KeyQ:'drop',KeyF:'swap'};
 addEventListener('keydown',e=>{const k=KM[e.code];if(!k)return;e.preventDefault();if(!keys[k])press(k);keys[k]=true});
 addEventListener('keyup',e=>{const k=KM[e.code];if(k)keys[k]=false});
 document.querySelectorAll('#touch button').forEach(b=>{const k=b.dataset.k;
   b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}audioInit();keys[k]=true;b.classList.add('on');press(k)});
   for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>{keys[k]=false;b.classList.remove('on')});
   b.addEventListener('contextmenu',e=>e.preventDefault())});
-function press(k){if(k==='hook')hook();if(k==='drop')drop();if(k==='chop')chopNearest()}
+function press(k){if(mode==='boat'){if(k==='hook')hook();if(k==='drop')drop()}if(k==='chop'&&mode==='foot')swing();if(k==='swap')swap()}
 const ray=new THREE.Raycaster(),mv=new THREE.Vector2();
-renderer.domElement.addEventListener('pointerdown',e=>{
-  audioInit();mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mv,camera);
-  const hit=ray.intersectObjects(clickables,false).find(h=>h.object.userData.tree.state==='up');
-  if(hit)chop(hit.object.userData.tree,true);
-});
-
+let drag=null;
+renderer.domElement.addEventListener('pointerdown',e=>{audioInit();drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0};try{renderer.domElement.setPointerCapture(e.pointerId)}catch(_){}});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
+  if(mode==='foot'){const k=TOUCH?.006:.004;pl.yaw+=dx*k;pl.pitch=Math.max(-1.2,Math.min(1.2,pl.pitch-dy*k))}else{camOrbit+=dx*.006}});
+renderer.domElement.addEventListener('pointerup',e=>{if(drag&&drag.moved<8&&mode==='foot')swing();drag=null});
+renderer.domElement.addEventListener('pointercancel',()=>drag=null);
 /* ---------------- actions ---------------- */
-let chopCd=0;
-const inRange=t=>Math.hypot(t.x-tug.x,t.z-tug.z)<10.5+TUGS[S.tier].s;
-function chopNearest(){let best=null,bd=1e9;for(const t of trees){if(t.state!=='up'||t.plot>=S.plots)continue;const d=Math.hypot(t.x-tug.x,t.z-tug.z);if(d<bd){bd=d;best=t}}
-  if(!best||!inRange(best)){toast('Steer closer to the bank to chop');return}chop(best,false)}
-function chop(t,clicked){
+let chopCd=0,swingT=0;
+const ray2=new THREE.Raycaster(),center=new THREE.Vector2(0,0);
+function target(){camera.updateMatrixWorld();ray2.setFromCamera(center,camera);ray2.far=4.2;const h=ray2.intersectObjects(clickables,false).find(h=>h.object.userData.tree.state==='up');return h?h.object.userData.tree:null}
+function swing(){
+  if(chopCd>0)return;chopCd=TOOLS[S.tool].cd;swingT=1;
+  const t=target();if(!t){noiseHit(300,.08,.15);return}
   if(t.plot>=S.plots){toast('That stand is for sale. Buy the land first');return}
-  if(!inRange(t)){toast('Too far away. Bring the tug alongside');return}
-  if(chopCd>0)return;chopCd=TOOLS[S.tool].cd;
   t.hp-=TOOLS[S.tool].p;t.wob=1;noiseHit(S.tool>=2?900:420,.12,.5);
-  for(let i=0;i<5;i++)emit(chips,t.x+(Math.random()-.5),t.g.position.y+.9*t.sc,t.z+(Math.random()-.5),{life:.7,vx:(Math.random()-.5)*4,vy:2+Math.random()*2,vz:(Math.random()-.5)*4,g:9});
+  const hp=camera.position.clone().add(camera.getWorldDirection(_d).multiplyScalar(1.2));
+  for(let i=0;i<6;i++)emit(chips,hp.x,hp.y,hp.z,{life:.7,vx:(Math.random()-.5)*4,vy:1+Math.random()*2,vz:(Math.random()-.5)*4,g:9});
   if(t.hp<=0)fell(t);
+}
+/* ---------------- modes ---------------- */
+let mode='boat',camOrbit=0;
+const pl={x:0,z:0,yaw:0,pitch:0,bob:0};
+function shorePoint(){let x=tug.x,z=tug.z,trav=0;for(let k=0;k<40&&dist(x,z)<.9;k++){const g=grad(x,z);x+=g.x*.4;z+=g.z*.4;trav+=.4}return trav<7.5?{x,z}:null}
+function swap(){
+  if(mode==='boat'){const p=shorePoint();if(!p){toast('Get closer to the bank to go ashore');return}
+    mode='foot';pl.x=p.x;pl.z=p.z;const g=grad(p.x,p.z);pl.yaw=Math.atan2(g.z,g.x);pl.pitch=-.05;tug.thr=0;blip(260,.15,.1)}
+  else{if(Math.hypot(pl.x-tug.x,pl.z-tug.z)>7.5){toast('Walk back to the boat to board');return}mode='boat';blip(260,.15,.1)}
+  document.body.className=mode;$('swapbtn').textContent=mode==='boat'?'Go ashore':'Board';held.visible=mode==='foot';
+}
+const held=new THREE.Group();camera.add(held);scene.add(camera);held.visible=false;let heldTool=-1;
+function buildHeld(){
+  heldTool=S.tool;held.clear();const g=new THREE.Group();held.add(g);
+  if(S.tool<2){const h=new THREE.Mesh(new THREE.CylinderGeometry(.025,.03,.75,5),lam(0x8a6a44));h.position.y=.3;g.add(h);
+    if(S.tool===0){const hd=new THREE.Mesh(new THREE.BoxGeometry(.06,.14,.22),lam(0x9aa0a3));hd.position.set(0,.62,.08);g.add(hd)}
+    else{const bl=new THREE.Mesh(new THREE.BoxGeometry(.015,.12,.7),lam(0xb7bcbf));bl.position.set(0,.55,.3);g.add(bl)}}
+  else{const b=new THREE.Mesh(new THREE.BoxGeometry(.18,.2,.34),lam(S.tool===3?0x2f3a3e:0xff7a3a));b.position.set(0,.1,0);g.add(b);
+    const bar=new THREE.Mesh(new THREE.BoxGeometry(.03,.07,.65),lam(0xb7bcbf));bar.position.set(0,.08,-.45);g.add(bar);
+    const hd=new THREE.Mesh(new THREE.TorusGeometry(.08,.02,4,8),lam(0x222222));hd.position.set(0,.24,.05);g.add(hd)}
+  held.scale.setScalar(.55);
 }
 function fell(t){
   t.state='falling';t.t=0;const g=grad(t.x,t.z);t.fall={x:-g.x,z:-g.z};
@@ -460,17 +486,25 @@ function frame(now){
   let dt=Math.min(.1,(now-last)/1000);last=now;perfNow=now/1000;if(!running){renderer.render(scene,camera);return}
   elapsed+=dt;
   // controls
-  const tgt=(keys.fwd?1:0)-(keys.back?1:0);tug.thr+=(tgt-tug.thr)*Math.min(1,dt*4);
-  tug.steer=(keys.right?1:0)-(keys.left?1:0);
-  if(keys.chop&&chopCd<=0&&S.tool>=2)chopNearest();
-  chopCd-=dt;
+  const tgt=(keys.fwd?1:0)-(keys.back?1:0);
+  if(mode==='boat'){tug.thr+=(tgt-tug.thr)*Math.min(1,dt*4);tug.steer=(keys.right||keys.tright?1:0)-(keys.left||keys.tleft?1:0)}
+  else{tug.thr*=.9;tug.steer=0;walk(dt,tgt);if(keys.chop&&chopCd<=0&&S.tool>=2)swing()}
   acc+=dt;while(acc>=1/60){step(1/60);acc-=1/60}
   update(dt);
   renderer.render(scene,camera);
 }
 const camPos=new THREE.Vector3(20,40,40),camLook=new THREE.Vector3(20,0,0);
+function walk(dt,f){
+  const turn=(TOUCH?(keys.right?1:0)-(keys.left?1:0):0)+(keys.tright?1:0)-(keys.tleft?1:0);pl.yaw+=turn*2.2*dt;
+  const st=TOUCH?0:(keys.right?1:0)-(keys.left?1:0);
+  const fx=Math.cos(pl.yaw),fz=Math.sin(pl.yaw),sp=5.2*dt;
+  let mx=(fx*f-fz*st),mz=(fz*f+fx*st);const l=Math.hypot(mx,mz);if(l<1e-3)return;mx*=sp/l;mz*=sp/l;
+  const ok=(x,z)=>dist(x,z)>.35&&x>-40&&x<285&&Math.abs(z)<100&&!trees.some(t=>t.state!=='down'&&Math.abs(t.x-x)<.7&&Math.abs(t.z-z)<.7&&Math.hypot(t.x-x,t.z-z)<.45*t.sc+.25);
+  if(ok(pl.x+mx,pl.z+mz)){pl.x+=mx;pl.z+=mz}else if(ok(pl.x+mx,pl.z)){pl.x+=mx}else if(ok(pl.x,pl.z+mz)){pl.z+=mz}
+  pl.bob+=dt*9;
+}
 function update(dt){
-  const t=elapsed,T=TUGS[S.tier],d=tugDir();
+  const t=elapsed,T=TUGS[S.tier],d=tugDir();chopCd-=dt;
   animateWater(t);
   // tug visuals
   const sp=Math.hypot(tug.x-tug.px,tug.z-tug.pz)*60;
@@ -505,19 +539,33 @@ function update(dt){
   // crew
   for(let i=0;i<crewT.length;i++){crewT[i]-=dt;if(crewT[i]<=0){crewT[i]=9;const c=trees.filter(x=>x.state==='up'&&x.plot<S.plots);if(c.length){const tr=c[Math.floor(Math.random()*c.length)];fell(tr)}}}
   // camera
-  const zoom=(camera.aspect<1?1.55:1)*(24)+Math.min(22,boom.length*1.1)+S.tier*2.5;
-  const lead=1.5;camLook.lerp(_a.set(tug.x+(tug.x-tug.px)*60*lead,0,tug.z-2+(tug.z-tug.pz)*60*lead),Math.min(1,dt*2.5));
-  camPos.lerp(_b.set(camLook.x,zoom*1.0,camLook.z+zoom*.88),Math.min(1,dt*2));
-  camera.position.copy(camPos);if(tug.strain>.6){const k=(tug.strain-.6)*.5;camera.position.x+=(Math.random()-.5)*k;camera.position.y+=(Math.random()-.5)*k}
-  camera.lookAt(camLook);
+  if(mode==='boat'){
+    camOrbit*=Math.pow(.25,dt);
+    const back=(camera.aspect<1?1.25:1)*(9+Math.min(14,boom.length*.9)+S.tier*1.5),up=5.4+Math.min(7,boom.length*.4)+S.tier*.6,yaw=tug.h+camOrbit;
+    _b.set(tug.x-Math.cos(yaw)*back,up,tug.z-Math.sin(yaw)*back);
+    const hh=height(_b.x,_b.z);if(_b.y<hh+2)_b.y=hh+2;
+    camPos.lerp(_b,Math.min(1,dt*3));camLook.lerp(_a.set(tug.x+Math.cos(yaw)*7,1.2,tug.z+Math.sin(yaw)*7),Math.min(1,dt*4));
+    camera.position.copy(camPos);if(tug.strain>.6){const k=(tug.strain-.6)*.3;camera.position.x+=(Math.random()-.5)*k;camera.position.y+=(Math.random()-.5)*k}
+    camera.lookAt(camLook);$('prompt').textContent=shorePoint()&&elapsed>1?(TOUCH?'Tap Go ashore':'F to go ashore'):'';
+  }else{
+    if(heldTool!==S.tool)buildHeld();
+    const moving=keys.fwd||keys.back||(!TOUCH&&(keys.left||keys.right));
+    const ey=height(pl.x,pl.z)+1.65+(moving?Math.sin(pl.bob)*.05:0);
+    camera.position.set(pl.x,ey,pl.z);camPos.copy(camera.position);
+    _a.set(pl.x+Math.cos(pl.pitch)*Math.cos(pl.yaw),ey+Math.sin(pl.pitch),pl.z+Math.cos(pl.pitch)*Math.sin(pl.yaw));camera.lookAt(_a);camLook.copy(_a);
+    swingT=Math.max(0,swingT-dt/Math.max(.12,TOOLS[S.tool].cd));const sw=Math.sin(swingT*Math.PI);
+    held.rotation.set(S.tool<2?-sw*1.3+.25:.1,0,S.tool<2?.3:0);const hwid=Math.tan(camera.fov*Math.PI/360)*.62*camera.aspect;held.scale.setScalar(.55*Math.min(1,.4+camera.aspect*.6));held.position.set(hwid*.55+(S.tool>=2?(Math.random()-.5)*.012*(keys.chop?1:0):0),-.36-sw*.06,-.62-sw*.12);
+    const t=target(),near=Math.hypot(pl.x-tug.x,pl.z-tug.z)<7.5;
+    $('prompt').textContent=t?(t.plot>=S.plots?'For sale: buy this land first':(TOUCH?'Tap Chop · ':'Click or E · ')+SPECIES[t.sp].n+' '+Math.max(0,Math.ceil(t.hp/t.max*100))+'%'):near?(TOUCH?'Tap Board':'F to board'):'';
+  }
   // HUD
   $('money').textContent=fmt(S.money);
   while(earnLog.length&&earnLog[0][0]<perfNow-60)earnLog.shift();
   $('rate').textContent=fmt(earnLog.reduce((s,e)=>s+e[1],0))+' in the last minute';
   $('boomtxt').textContent='Boom '+boom.length+'/'+boomCap();
   const ten=tug.strain,bar=$('strain').firstChild;bar.style.width=(ten*100)+'%';bar.style.background=ten>.7?'#ff5a3c':ten>.35?'#ffb15a':'#9fd38b';
-  $('hint').textContent=S.chopped<1?(TOUCH?'Steer to the bank and tap Chop, or tap a tree':'Steer to the bank (WASD) and chop a spruce with E or a click'):S.hooked<1?(TOUCH?'Pull up beside a floating log and tap Hook':'Pull up beside a floating log and press Space to hook it'):S.sold<1?'Tow your boom downstream past the orange buoys at the sawmill':S.earned<200?'Spend your cash on upgrades. Hired fallers keep logs coming while you tow':'';
-  for(const l of labs){l.el.textContent=l.getText();project(l.getPos(),l.el)}
+  $('hint').textContent=S.chopped<1?(mode==='boat'?'Steer to the bank and go ashore':'Walk up to a spruce and chop it down'):S.hooked<1?(mode==='foot'?'Head back to the boat and board':(TOUCH?'Pull up beside a floating log and tap Hook':'Pull up beside a floating log and press Space to hook it')):S.sold<1?'Tow your boom downstream past the orange buoys at the sawmill':S.earned<200?'Spend your cash on upgrades. Hired fallers keep logs coming while you tow':'';
+  for(const l of labs){const tx=l.getText();l.el.textContent=tx;if(!tx){l.el.style.display='none';continue}project(l.getPos(),l.el)}
   for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.t-=dt;p.p.y+=dt*1.6;project(p.p,p.el);p.el.style.opacity=Math.min(1,p.t*2);if(p.t<=0){p.el.remove();pops.splice(i,1)}}
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').classList.remove('on')}
   renderUps(false);
@@ -533,13 +581,13 @@ function start(data){
   for(let i=0;i<S.crew;i++)crewT.push(Math.random()*9);
   makeTug();
   for(let i=0;i<3;i++)spawnLog(26+i*5,cz(26+i*5)+(i-1)*3,Math.random()*3,0);
-  camPos.set(tug.x,30,tug.z+28);camLook.set(tug.x,0,tug.z);camera.position.copy(camPos);camera.lookAt(camLook);
+  camPos.set(tug.x-10,5,tug.z);camLook.set(tug.x+7,1,tug.z);camera.position.copy(camPos);camera.lookAt(camLook);
   renderUps(true);
   requestAnimationFrame(frame);
   if(d&&d.earned>0){$('go').textContent='Back to the river'}
 }
 $('go').addEventListener('click',()=>{audioInit();$('intro').remove();running=true;last=performance.now()});
-window.__tug={S,tug,logs,trees,keys,step,update,get boom(){return boom},hook,chop,chopNearest,setRunning:v=>running=v,render:()=>renderer.render(scene,camera)};
+window.__tug={dist,grad,pl,swap,swing,get mode(){return mode},S,tug,logs,trees,keys,step,update,get boom(){return boom},hook,setRunning:v=>running=v,render:()=>renderer.render(scene,camera)};
 const hot=window.claude?.hot;
 if(hot?.ready)hot.ready(start);else start(hot?.data??null);
 }
